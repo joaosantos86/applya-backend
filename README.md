@@ -7,18 +7,17 @@ This repository contains the Go REST API; the frontend lives in
 The API currently covers registration, email verification, sign-in, password
 recovery, session management, and a persistent resume workspace. The workspace
 has one base resume per user, independent resume versions, optimistic
-concurrency, and A4 PDF export. Profiles, templates, public sharing, AI, and
+concurrency, and GitHub import previews. Profiles, templates, public sharing, AI, and
 payments are not implemented.
 
 ## Stack
 
-Go 1.27, `net/http`, Chi, PostgreSQL with pgx, Goose migrations, Argon2id,
-HTTP-only session cookies, structured `log/slog` logging, and
-`go-pdf/fpdf` with embedded fonts.
+Go 1.27.4+, `net/http`, Chi, PostgreSQL with pgx, Goose migrations, Argon2id,
+HTTP-only session cookies and structured `log/slog` logging.
 
 ## Run locally
 
-Use Go 1.27+ and PostgreSQL 16+. Install Goose if it is not already available:
+Use Go 1.27.4+ and PostgreSQL 16+. Install Goose if it is not already available:
 
 ```bash
 go install github.com/pressly/goose/v3/cmd/goose@latest
@@ -129,7 +128,6 @@ session; the API never accepts `user_id` from the client.
 | `GET` | `/api/v1/resumes/versions/{id}` | Get a complete version |
 | `PATCH` | `/api/v1/resumes/versions/{id}` | Update a version |
 | `DELETE` | `/api/v1/resumes/versions/{id}` | Delete a version |
-| `POST` | `/api/v1/resumes/export/pdf` | Generate and return an A4 PDF |
 | `GET` | `/api/v1/workspace` | Load the user, base, and versions |
 
 PATCH requests are partial by section: omitted sections are preserved, sent
@@ -137,30 +135,6 @@ sections replace the entire section, and `[]` clears a collection. A `revision`
 value provides optimistic concurrency and stale updates return `409 conflict`.
 Versions are independent copies: changing the base does not change existing
 versions, and changing a version does not change the base.
-
-### PDF export
-
-`POST /api/v1/resumes/export/pdf` accepts the complete resume in the request
-body and returns the PDF directly. The document is not persisted. The accepted
-sections are `personal`, `summary`, `experiences`, `education`, `skills`,
-`projects`, and `languages`.
-
-```bash
-curl -X POST http://localhost:8080/api/v1/resumes/export/pdf \
-  -H "Content-Type: application/json" \
-  -H "X-CSRF-Token: $CSRF_TOKEN" \
-  --cookie "applya_session=$SESSION; applya_csrf=$CSRF_TOKEN" \
-  --data-binary @resume.json \
-  --output resume.pdf
-```
-
-The export validates field and collection limits, URLs, dates, and language
-proficiency. URLs must use HTTP or HTTPS; dates use `YYYY-MM`. Text is rendered
-as plain text, never as client-provided HTML or CSS. The API limits exports to
-10 per minute per user and returns `429 rate_limited` with `Retry-After` when
-the limit is exceeded. The full contract is in
-[`docs/openapi.yaml`](docs/openapi.yaml), with frontend integration notes in
-[`docs/frontend-integration-pdf.md`](docs/frontend-integration-pdf.md).
 
 ## Sessions and CSRF
 
@@ -194,8 +168,8 @@ Errors use one JSON shape:
 
 Common codes include `validation_failed`, `authentication_required`,
 `invalid_credentials`, `email_not_verified`, `csrf_failed`, `rate_limited`,
-`not_found`, `conflict`, `payload_too_large`, `invalid_resume`,
-`pdf_generation_failed`, and `internal_error`.
+`not_found`, `conflict`, `payload_too_large`,
+and `internal_error`.
 
 ## Migrations
 
@@ -240,8 +214,7 @@ internal/config/         Environment validation
 internal/database/       PostgreSQL pool lifecycle
 internal/email/          Email templates and providers
 internal/http/           Handlers, middleware, responses, and routes
-internal/metrics/         In-memory PDF export counters
-internal/resume/         Resume domain, validation, persistence, and PDF
+internal/resume/         Resume domain, validation, and persistence
 docs/                    Technical decisions and OpenAPI contract
 db/migrations/            Goose migrations
 ```
