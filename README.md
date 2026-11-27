@@ -1,6 +1,6 @@
 # Applya Backend
 
-🇺🇸 · [🇧🇷](#português-brasileiro)
+🇺🇸
 
 Applya is a Go API for tailoring a resume to different jobs. Each user edits a base resume, creates independent versions, imports projects from public GitHub repositories, and exports a draft or saved version as an A4 PDF.
 
@@ -55,7 +55,7 @@ Run the unit tests with `go test ./...`.
 
 ## Português brasileiro
 
-[🇺🇸](#applya-backend) · 🇧🇷
+🇧🇷
 
 O Applya é uma API em Go para adaptar currículos a diferentes vagas. Cada usuário pode editar seu currículo-base, criar versões independentes, importar projetos de repositórios públicos do GitHub e exportar um rascunho ou uma versão salva em PDF A4.
 
