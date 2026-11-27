@@ -39,6 +39,10 @@ Send requests with `credentials: 'include'` so the browser sends the session coo
 
 For PDF export, send the resume’s `data` object directly as JSON, including any unsaved edits. The response is an `application/pdf` download. The endpoint accepts up to 512 KiB and allows 10 attempts per minute per user. [PDF contract and example](docs/openapi.yaml)
 
+## Disclaimer
+
+Applya is a personal, educational project. It is not a commercial product and is not affiliated with any other product or company named Applya.
+
 ## License
 
 [MIT](LICENSE)
@@ -85,6 +89,10 @@ Use `credentials: 'include'` nas requisições para que o navegador envie o cook
 | Baixar o currículo em PDF | `POST /api/v1/resumes/export/pdf` |
 
 Para exportar o PDF, envie o objeto `data` do currículo diretamente no corpo da requisição, em JSON, incluindo as alterações ainda não salvas. A resposta é um arquivo `application/pdf` para download. O limite é de 512 KiB por requisição e 10 tentativas por minuto por usuário. [Contrato e exemplo de exportação](docs/openapi.yaml)
+
+### Aviso
+
+O Applya é um projeto pessoal e educacional. Não é um produto comercial e não tem relação com outros produtos ou empresas chamados Applya.
 
 ### Licença
 
