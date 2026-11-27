@@ -68,6 +68,9 @@ type Config struct {
 	SMTPPort     int
 	SMTPUsername string
 	SMTPPassword string
+
+	// GitHubToken autentica consultas opcionais à API pública do GitHub.
+	GitHubToken string
 	// EmailFrom é o remetente dos e-mails transacionais.
 	EmailFrom string
 	// CookieSameSite define o atributo SameSite dos cookies de autenticação.
@@ -208,6 +211,7 @@ func LoadFrom(getenv func(string) string) (Config, error) {
 		SMTPPort:           smtpPort,
 		SMTPUsername:       smtpUsername,
 		SMTPPassword:       smtpPassword,
+		GitHubToken:        strings.TrimSpace(getenv("GITHUB_TOKEN")),
 		EmailFrom:          emailFrom,
 		CookieSameSite:     cookieSameSite,
 		TrustProxyHeaders:  trustProxyHeaders,

@@ -275,3 +275,27 @@ credentials, provider keys, or dumps.
 ## License
 
 Personal portfolio and learning project.
+
+## Importação do GitHub
+
+`GET /api/v1/resumes/imports/github?username=octocat` exige sessão do Applya.
+Aceita também o formato `@octocat` (codifique `@` como `%40` na URL).
+O backend consulta até 100 repositórios próprios ordenados pela última
+atualização de código e retorna até 50 projetos, excluindo privados, forks e
+arquivados. Cada projeto inclui a linguagem principal quando disponível.
+
+A resposta contém `github` (URL do perfil), `projects`, `skills` e
+`truncated` (indica que há mais repositórios para consultar ou que o limite de
+projetos foi atingido). A prévia pode ser mesclada ao rascunho e salva pelo
+`PATCH /api/v1/resumes/base` com a revisão atual e o token CSRF. A interface
+pode deduplicar projetos pela URL do repositório e habilidades pelo nome.
+
+Configure `GITHUB_TOKEN` no ambiente do backend para usar a quota autenticada
+do GitHub. Use um token com acesso mínimo a dados públicos e deixe em branco
+para usar a quota anônima. A integração só consulta dados públicos. O token
+fica no servidor e o endpoint usa o limite de 10 consultas por minuto por
+usuário do Applya.
+
+Erros da prévia incluem `validation_failed` (400), `github_profile_not_found`
+(404), `rate_limited` (429), `github_unavailable` (502) e
+`github_rate_limited` (503).

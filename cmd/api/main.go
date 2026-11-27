@@ -19,6 +19,7 @@ import (
 	"github.com/joaosantos86/applya-backend/internal/config"
 	"github.com/joaosantos86/applya-backend/internal/database"
 	"github.com/joaosantos86/applya-backend/internal/email"
+	"github.com/joaosantos86/applya-backend/internal/github"
 	"github.com/joaosantos86/applya-backend/internal/http/handlers"
 	"github.com/joaosantos86/applya-backend/internal/http/router"
 	"github.com/joaosantos86/applya-backend/internal/http/server"
@@ -97,6 +98,8 @@ func run() error {
 		},
 		Resumes: router.ResumeOptions{
 			Handler: resumeHandler,
+			GitHubPreview: handlers.GitHubImportPreview(github.NewClient(cfg.GitHubToken),
+				auth.NewRateLimiter(store, time.Minute, 10, time.Now, logger), logger),
 		},
 	})
 

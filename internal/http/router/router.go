@@ -37,7 +37,8 @@ type Options struct {
 
 // ResumeOptions descreve o que o roteador precisa do módulo de currículos.
 type ResumeOptions struct {
-	Handler *handlers.ResumeHandler
+	Handler       *handlers.ResumeHandler
+	GitHubPreview http.HandlerFunc
 }
 
 // AuthOptions descreve o que o roteador precisa do módulo de autenticação.
@@ -118,6 +119,9 @@ func registerResumeRoutes(r chi.Router, opts Options) {
 
 		r.Get("/base", h.GetBase)
 		r.Patch("/base", h.UpdateBase)
+		if opts.Resumes.GitHubPreview != nil {
+			r.Get("/imports/github", opts.Resumes.GitHubPreview)
+		}
 
 		r.Get("/versions", h.ListVersions)
 		r.Post("/versions", h.CreateVersion)
