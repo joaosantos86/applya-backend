@@ -39,14 +39,6 @@ Send requests with `credentials: 'include'` so the browser sends the session coo
 
 For PDF export, send the resume’s `data` object directly as JSON, including any unsaved edits. The response is an `application/pdf` download. The endpoint accepts up to 512 KiB and allows 10 attempts per minute per user. [PDF contract and example](docs/openapi.yaml)
 
-## Production
-
-Set `APP_ENV=production`, use HTTPS for `FRONTEND_URL` and each origin in `CORS_ALLOWED_ORIGINS`, and apply migrations before starting the API. For deployments where the frontend and API are on different sites, set `COOKIE_SAMESITE=none`.
-
-Choose `EMAIL_PROVIDER=resend` with `EMAIL_API_KEY` and `EMAIL_FROM`, or `EMAIL_PROVIDER=smtp` with `EMAIL_FROM`, `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, and `SMTP_PASSWORD`. An optional server-side `GITHUB_TOKEN` gives repository imports an authenticated GitHub quota.
-
-Run the unit tests with `go test ./...`.
-
 ## License
 
 [MIT](LICENSE)
@@ -93,14 +85,6 @@ Use `credentials: 'include'` nas requisições para que o navegador envie o cook
 | Baixar o currículo em PDF | `POST /api/v1/resumes/export/pdf` |
 
 Para exportar o PDF, envie o objeto `data` do currículo diretamente no corpo da requisição, em JSON, incluindo as alterações ainda não salvas. A resposta é um arquivo `application/pdf` para download. O limite é de 512 KiB por requisição e 10 tentativas por minuto por usuário. [Contrato e exemplo de exportação](docs/openapi.yaml)
-
-### Produção
-
-Defina `APP_ENV=production`, use HTTPS em `FRONTEND_URL` e em cada origem de `CORS_ALLOWED_ORIGINS` e aplique as migrations antes de iniciar a API. Se o frontend e a API estiverem em sites diferentes, defina `COOKIE_SAMESITE=none`.
-
-Para enviar e-mails pelo Resend, configure `EMAIL_PROVIDER=resend`, `EMAIL_API_KEY` e `EMAIL_FROM`. Para usar SMTP, configure `EMAIL_PROVIDER=smtp`, `EMAIL_FROM`, `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME` e `SMTP_PASSWORD`. Para usar a cota autenticada do GitHub na importação de repositórios, configure também a variável opcional `GITHUB_TOKEN` no servidor.
-
-Execute os testes unitários com `go test ./...`.
 
 ### Licença
 
