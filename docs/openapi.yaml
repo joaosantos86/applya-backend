@@ -1,0 +1,130 @@
+openapi: 3.0.3
+info:
+  title: Applya — exportação de currículo
+  version: 1.0.0
+paths:
+  /api/v1/resumes/export/pdf:
+    post:
+      summary: Exporta o conteúdo atual do editor em PDF A4
+      security:
+        - session: []
+          csrfCookie: []
+          csrfHeader: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              minProperties: 1
+              additionalProperties: false
+              properties:
+                personal:
+                  type: object
+                  properties:
+                    full_name: {type: string}
+                    title: {type: string}
+                    email: {type: string}
+                    phone: {type: string}
+                    city: {type: string}
+                    state: {type: string}
+                    linkedin: {type: string}
+                    github: {type: string}
+                    website: {type: string}
+                summary: {type: string, maxLength: 5000}
+                experiences:
+                  type: array
+                  maxItems: 50
+                  items: {$ref: '#/components/schemas/Experience'}
+                education:
+                  type: array
+                  maxItems: 30
+                  items: {$ref: '#/components/schemas/Education'}
+                skills:
+                  type: array
+                  maxItems: 100
+                  items: {$ref: '#/components/schemas/Skill'}
+                projects:
+                  type: array
+                  maxItems: 50
+                  items: {$ref: '#/components/schemas/Project'}
+                languages:
+                  type: array
+                  maxItems: 20
+                  items: {$ref: '#/components/schemas/Language'}
+            example:
+              personal: {full_name: João Santos}
+              summary: Desenvolvedor Go
+      responses:
+        '200':
+          description: Download de curriculo.pdf
+          content:
+            application/pdf:
+              schema: {type: string, format: binary}
+        '400': {description: Documento vazio ou inválido}
+        '401': {description: Sessão obrigatória}
+        '403': {description: Falha na verificação CSRF}
+        '413': {description: Corpo maior que 512 KiB}
+        '429':
+          description: Limite de 10 tentativas por minuto por usuário
+          headers:
+            Retry-After:
+              schema: {type: integer}
+        '500': {description: Erro interno}
+components:
+  securitySchemes:
+    session: {type: apiKey, in: cookie, name: applya_session}
+    csrfCookie: {type: apiKey, in: cookie, name: applya_csrf}
+    csrfHeader: {type: apiKey, in: header, name: X-CSRF-Token}
+  schemas:
+    Experience:
+      type: object
+      additionalProperties: false
+      properties:
+        id: {type: string}
+        display_order: {type: integer}
+        company: {type: string}
+        role: {type: string}
+        location: {type: string}
+        start_date: {type: string}
+        end_date: {type: string}
+        current: {type: boolean}
+        description: {type: string}
+    Education:
+      type: object
+      additionalProperties: false
+      properties:
+        id: {type: string}
+        display_order: {type: integer}
+        institution: {type: string}
+        course: {type: string}
+        degree: {type: string}
+        start_date: {type: string}
+        end_date: {type: string}
+        description: {type: string}
+    Skill:
+      type: object
+      additionalProperties: false
+      properties:
+        id: {type: string}
+        display_order: {type: integer}
+        name: {type: string}
+    Project:
+      type: object
+      additionalProperties: false
+      properties:
+        id: {type: string}
+        display_order: {type: integer}
+        name: {type: string}
+        description: {type: string}
+        technologies: {type: array, items: {type: string}}
+        url: {type: string}
+        repository: {type: string}
+    Language:
+      type: object
+      additionalProperties: false
+      properties:
+        id: {type: string}
+        display_order: {type: integer}
+        language: {type: string}
+        proficiency: {type: string, enum: [beginner, intermediate, advanced, fluent, native]}
