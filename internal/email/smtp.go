@@ -48,12 +48,20 @@ func (s *SMTPSender) Send(ctx context.Context, msg Message) error {
 		return err
 	}
 
-	dialer := net.Dialer{Timeout: smtpTimeout}
+	ctx, cancel := context.WithTimeout(ctx, smtpTimeout)
+	defer cancel()
+	dialer := net.Dialer{}
 	conn, err := dialer.DialContext(ctx, "tcp", net.JoinHostPort(s.host, strconv.Itoa(s.port)))
 	if err != nil {
 		return fmt.Errorf("conectar ao servidor SMTP: %w", err)
 	}
 	defer conn.Close()
+	deadline, _ := ctx.Deadline()
+	if err := conn.SetDeadline(deadline); err != nil {
+		return fmt.Errorf("definir prazo SMTP: %w", err)
+	}
+	stop := context.AfterFunc(ctx, func() { _ = conn.Close() })
+	defer stop()
 
 	client, err := smtp.NewClient(conn, s.host)
 	if err != nil {
@@ -99,8 +107,8 @@ func mailbox(value string) (string, error) {
 }
 
 func smtpMessage(msg Message) ([]byte, error) {
-	if strings.ContainsAny(msg.Subject, "\r\n") {
-		return nil, errors.New("assunto SMTP contém quebra de linha")
+	if strings.ContainsAny(msg.Subject+msg.From+msg.To, "\r\n") {
+		return nil, errors.New("cabeçalho SMTP contém quebra de linha")
 	}
 	var body bytes.Buffer
 	w := multipart.NewWriter(&body)

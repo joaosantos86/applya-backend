@@ -218,6 +218,9 @@ func TestResendSenderErrorStatus(t *testing.T) {
 	if err == nil {
 		t.Fatal("Send() esperava erro para status 401, recebeu nil")
 	}
+	if strings.Contains(err.Error(), "api key inválida") {
+		t.Fatal("erro expõe corpo retornado pelo provedor")
+	}
 	if !strings.Contains(err.Error(), "401") {
 		t.Errorf("erro = %q, esperado conter o status HTTP", err.Error())
 	}

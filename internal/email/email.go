@@ -15,10 +15,8 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"io"
 	"log/slog"
 	"net/http"
-	"strings"
 	"time"
 )
 
@@ -27,10 +25,6 @@ const resendAPIURL = "https://api.resend.com/emails"
 
 // resendTimeout limita cada chamada à API do Resend.
 const resendTimeout = 10 * time.Second
-
-// resendMaxErrorBody limita o tamanho do corpo de erro incluído na mensagem
-// de erro, para não poluir os logs com respostas gigantes.
-const resendMaxErrorBody = 1024
 
 // Message descreve um e-mail transacional a ser enviado.
 type Message struct {
@@ -99,7 +93,12 @@ type ResendSender struct {
 // informada. O client permite injetar um cliente HTTP configurado (timeout,
 // transporte) nos testes.
 func NewResendSender(apiKey string, client *http.Client) *ResendSender {
-	return &ResendSender{apiKey: apiKey, client: client, apiURL: resendAPIURL}
+	if client == nil {
+		client = &http.Client{Timeout: resendTimeout}
+	}
+	configured := *client
+	configured.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+	return &ResendSender{apiKey: apiKey, client: &configured, apiURL: resendAPIURL}
 }
 
 // resendRequest é o corpo enviado à API do Resend.
@@ -131,25 +130,14 @@ func (s *ResendSender) Send(ctx context.Context, msg Message) error {
 	req.Header.Set("Authorization", "Bearer "+s.apiKey)
 	req.Header.Set("Content-Type", "application/json")
 
-	client := s.client
-	if client == nil {
-		client = &http.Client{Timeout: resendTimeout}
-	}
-
-	resp, err := client.Do(req)
+	resp, err := s.client.Do(req)
 	if err != nil {
 		return fmt.Errorf("enviar e-mail pelo resend: %w", err)
 	}
 	defer resp.Body.Close()
 
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		// O corpo da resposta pode trazer detalhes úteis para diagnóstico e
-		// não contém credenciais; ele é truncado por segurança.
-		details, readErr := io.ReadAll(io.LimitReader(resp.Body, resendMaxErrorBody))
-		if readErr != nil {
-			details = nil
-		}
-		return fmt.Errorf("resend respondeu status %d: %s", resp.StatusCode, strings.TrimSpace(string(details)))
+		return fmt.Errorf("resend respondeu status %d", resp.StatusCode)
 	}
 
 	return nil
