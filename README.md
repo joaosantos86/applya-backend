@@ -1,276 +1,107 @@
-# Applya backend
+# Applya Backend
 
-Applya is a personal project for building resumes tailored to job applications.
-This repository contains the Go REST API; the frontend lives in
-`applya-frontend`.
+🇺🇸 · [🇧🇷](#português-brasileiro)
 
-The API currently covers registration, email verification, sign-in, password
-recovery, session management, and a persistent resume workspace. The workspace
-has one base resume per user, independent resume versions, optimistic
-concurrency, and GitHub import previews. Profiles, templates, public sharing, AI, and
-payments are not implemented.
-
-## Stack
-
-Go 1.27.4+, `net/http`, Chi, PostgreSQL with pgx, Goose migrations, Argon2id,
-HTTP-only session cookies and structured `log/slog` logging.
+Applya is a Go API for tailoring a resume to different jobs. Each user edits a base resume, creates independent versions, imports projects from public GitHub repositories, and exports a draft or saved version as an A4 PDF.
 
 ## Run locally
 
-Use Go 1.27.4+ and PostgreSQL 16+. Install Goose if it is not already available:
+1. Install Go 1.27.4+, PostgreSQL 16+, and the [Goose CLI](https://github.com/pressly/goose). Create an empty database named `applya` owned by your local database user.
+2. Copy `.env.example` to `.env`. Set these three values, replacing `USER` and `PASSWORD` with your PostgreSQL credentials. The example assumes the frontend runs on port 5173.
 
-```bash
-go install github.com/pressly/goose/v3/cmd/goose@latest
-```
+   ```dotenv
+   DATABASE_URL=postgres://USER:PASSWORD@localhost:5432/applya?sslmode=disable
+   CORS_ALLOWED_ORIGINS=http://localhost:5173
+   FRONTEND_URL=http://localhost:5173
+   ```
 
-Copy the environment template and adjust `DATABASE_URL` if needed:
+3. From the repository root, apply the migrations and start the API in PowerShell. Goose and the API must use the same database.
 
-```powershell
-Copy-Item .env.example .env
-```
+   ```powershell
+   $env:GOOSE_DRIVER = 'postgres'
+   $env:GOOSE_DBSTRING = ((Get-Content .env | Where-Object { $_ -match '^DATABASE_URL=' }) -split '=', 2)[1]
+   goose -dir db/migrations up
+   .\scripts\run.ps1
+   ```
 
-The default local database URL is:
+4. Open `http://localhost:8080/health` and check for `{"status":"ok"}`. Register an account and open the verification link printed in the local API log. After signing in, `GET /api/v1/workspace` returns the base resume and its versions.
 
-```text
-postgres://applya:applya@localhost:5432/applya?sslmode=disable
-```
+## Connect the frontend
 
-Load the environment and apply migrations:
+Send requests with `credentials: 'include'` so the browser sends the session cookie. Before a write, call `GET /api/v1/auth/csrf` and send the returned `csrf_token` in the `X-CSRF-Token` header. Fetch a fresh token after login.
 
-```powershell
-Get-Content .env | Where-Object { $_ -match "^\s*[^#].*=" } | ForEach-Object {
-  $name, $value = $_ -split "=", 2
-  Set-Item -Path "Env:$($name.Trim())" -Value $value.Trim()
-}
+| Task | Request |
+| --- | --- |
+| Edit the base resume | `PATCH /api/v1/resumes/base` |
+| Create a version from the base | `POST /api/v1/resumes/versions` |
+| Preview GitHub projects and skills | `GET /api/v1/resumes/imports/github?username=octocat` |
+| Download a PDF | `POST /api/v1/resumes/export/pdf` |
 
-goose -dir db/migrations postgres $env:DATABASE_URL up
-```
+For PDF export, send the resume’s `data` object directly as JSON, including any unsaved edits. The response is an `application/pdf` download. The endpoint accepts up to 512 KiB and allows 10 attempts per minute per user. [PDF contract and example](docs/openapi.yaml)
 
-Start the API:
+## Production
 
-```powershell
-.\scripts\run.ps1
-```
+Set `APP_ENV=production`, use HTTPS for `FRONTEND_URL` and each origin in `CORS_ALLOWED_ORIGINS`, and apply migrations before starting the API. For deployments where the frontend and API are on different sites, set `COOKIE_SAMESITE=none`.
 
-The API listens at `http://localhost:8080` by default. To check that it is
-running:
+Choose `EMAIL_PROVIDER=resend` with `EMAIL_API_KEY` and `EMAIL_FROM`, or `EMAIL_PROVIDER=smtp` with `EMAIL_FROM`, `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, and `SMTP_PASSWORD`. An optional server-side `GITHUB_TOKEN` gives repository imports an authenticated GitHub quota.
 
-```bash
-curl http://localhost:8080/health
-```
-
-The expected response is `{"status":"ok"}`.
-
-## Environment
-
-The API reads configuration once during startup. `.env` is loaded by
-`scripts/run.ps1`; hosted environments must provide these values through their
-environment configuration.
-
-| Variable | Required | Purpose |
-| --- | --- | --- |
-| `APP_ENV` | No | `development`, `test`, or `production` |
-| `HTTP_PORT` | No | HTTP port; defaults to `8080` |
-| `DATABASE_URL` | Yes | PostgreSQL connection string |
-| `LOG_LEVEL` | No | `debug`, `info`, `warn`, or `error` |
-| `CORS_ALLOWED_ORIGINS` | Yes | Explicit, comma-separated frontend origins |
-| `FRONTEND_URL` | Yes | Base URL used in email links |
-| `SESSION_DURATION` | No | Session lifetime; defaults to `720h` |
-| `EMAIL_PROVIDER` | No | `log`, `resend`, or `smtp` |
-| `EMAIL_FROM` | Resend/SMTP | Transactional email sender |
-| `EMAIL_API_KEY` | Resend | Resend API key |
-| `SMTP_HOST` | SMTP | SMTP host |
-| `SMTP_PORT` | SMTP | STARTTLS port, usually `587` |
-| `SMTP_USERNAME` | SMTP | SMTP username |
-| `SMTP_PASSWORD` | SMTP | SMTP password or app password |
-| `COOKIE_SAMESITE` | No | `lax`, `strict`, or `none` |
-| `TRUST_PROXY_HEADERS` | No | Enable only behind a trusted proxy |
-
-Em produção, FRONTEND_URL e todas as origens CORS exigem HTTPS. Curingas em subdomínios são rejeitados.
-
-Origins must be explicit. `CORS_ALLOWED_ORIGINS=*` is rejected.
-
-`EMAIL_PROVIDER=log` is intended for local development. It writes the complete
-email and link to the API log instead of sending it. It is rejected in
-production. Resend and SMTP require the corresponding credentials; SMTP uses
-STARTTLS and TLS 1.2 or newer.
-
-## API
-
-### Authentication
-
-| Method | Path | Purpose |
-| --- | --- | --- |
-| `POST` | `/api/v1/auth/register` | Create an unverified account |
-| `POST` | `/api/v1/auth/verify-email` | Verify an email with a one-time token |
-| `POST` | `/api/v1/auth/resend-verification` | Send another verification link |
-| `POST` | `/api/v1/auth/login` | Create a session |
-| `POST` | `/api/v1/auth/logout` | Invalidate the current session |
-| `GET` | `/api/v1/auth/me` | Return the authenticated user |
-| `GET` | `/api/v1/auth/csrf` | Return and set a CSRF token |
-| `POST` | `/api/v1/auth/forgot-password` | Request a password reset link |
-| `POST` | `/api/v1/auth/reset-password` | Set a new password with a one-time token |
-
-`GET /api/v1/auth/me` returns `401 authentication_required` when no valid
-session exists. This is the normal signed-out state.
-
-### Resumes
-
-All resume routes require an authenticated session. Ownership comes from the
-session; the API never accepts `user_id` from the client.
-
-| Method | Path | Purpose |
-| --- | --- | --- |
-| `GET` | `/api/v1/resumes/base` | Get or create the base resume |
-| `PATCH` | `/api/v1/resumes/base` | Update the base resume |
-| `GET` | `/api/v1/resumes/versions` | List the user's versions |
-| `POST` | `/api/v1/resumes/versions` | Create a version from the base |
-| `GET` | `/api/v1/resumes/versions/{id}` | Get a complete version |
-| `PATCH` | `/api/v1/resumes/versions/{id}` | Update a version |
-| `DELETE` | `/api/v1/resumes/versions/{id}` | Delete a version |
-| `GET` | `/api/v1/workspace` | Load the user, base, and versions |
-
-PATCH requests are partial by section: omitted sections are preserved, sent
-sections replace the entire section, and `[]` clears a collection. A `revision`
-value provides optimistic concurrency and stale updates return `409 conflict`.
-Versions are independent copies: changing the base does not change existing
-versions, and changing a version does not change the base.
-
-## Sessions and CSRF
-
-Sessions are stored in PostgreSQL and sent in the HTTP-only `applya_session`
-cookie. The frontend must use `credentials: 'include'` for API requests.
-
-Every state-changing request (`POST`, `PUT`, `PATCH`, and `DELETE`) requires a
-double-submit CSRF token:
-
-1. Call `GET /api/v1/auth/csrf` with credentials included.
-2. Keep the `applya_csrf` cookie.
-3. Send its value in the `X-CSRF-Token` header.
-
-The API also validates `Origin` or `Referer` when present. Invalid requests
-return `403 csrf_failed`. CORS allows credentials, the API methods,
-`Content-Type`, `X-CSRF-Token`, and preflight `OPTIONS` requests.
-
-## Errors
-
-Errors use one JSON shape:
-
-```json
-{
-  "error": {
-    "code": "validation_failed",
-    "message": "Check the submitted fields.",
-    "request_id": "..."
-  }
-}
-```
-
-Common codes include `validation_failed`, `authentication_required`,
-`invalid_credentials`, `email_not_verified`, `csrf_failed`, `rate_limited`,
-`not_found`, `conflict`, `payload_too_large`,
-and `internal_error`.
-
-## Migrations
-
-Migrations live in `db/migrations` and are never run automatically by the API.
-
-```bash
-goose -dir db/migrations postgres "$DATABASE_URL" up
-goose -dir db/migrations postgres "$DATABASE_URL" status
-goose -dir db/migrations postgres "$DATABASE_URL" down
-```
-
-The current migrations create the authentication tables (`users`, `sessions`,
-`auth_tokens`, and `rate_limits`) and the resume table with the base/version
-constraints.
-
-## Commands and checks
-
-```bash
-gofmt -l .
-go vet ./...
-staticcheck ./...
-govulncheck ./...
-go test ./...
-go build ./cmd/api
-gitleaks git --log-opts=--all
-```
-
-Unit tests run without PostgreSQL. Integration tests require a disposable
-database and are marked with the `integration` build tag:
-
-```bash
-go test -tags=integration ./internal/auth
-go test -tags=integration ./internal/resume
-```
-
-## Source layout
-
-```text
-cmd/api/                 Application bootstrap
-internal/auth/           Sessions, tokens, CSRF, and rate limiting
-internal/config/         Environment validation
-internal/database/       PostgreSQL pool lifecycle
-internal/email/          Email templates and providers
-internal/http/           Handlers, middleware, responses, and routes
-internal/resume/         Resume domain, validation, and persistence
-docs/                    Technical decisions and OpenAPI contract
-db/migrations/            Goose migrations
-```
-
-## Deployment
-
-The API can run on a Go host with managed PostgreSQL. Configure the production
-environment through the hosting provider rather than committing `.env`:
-
-```text
-APP_ENV=production
-HTTP_PORT=10000
-DATABASE_URL=postgres://...?sslmode=require
-CORS_ALLOWED_ORIGINS=https://your-frontend.example.com
-FRONTEND_URL=https://your-frontend.example.com
-EMAIL_PROVIDER=resend
-COOKIE_SAMESITE=none
-TRUST_PROXY_HEADERS=true
-```
-
-For frontend and API on different sites, `COOKIE_SAMESITE=none` is required and
-production cookies receive `Secure` automatically. Validate browser flows,
-CORS, HTTPS, cookies, and response headers before publishing.
-
-## Security
-
-Passwords use Argon2id. Session, confirmation, and recovery tokens are generated
-with `crypto/rand` and only their hashes are stored. Confirmation tokens expire
-after 24 hours and recovery tokens after 30 minutes. Resume queries are always
-filtered by the authenticated user. Never commit `.env`, database URLs, email
-credentials, provider keys, or dumps.
+Run the unit tests with `go test ./...`.
 
 ## License
 
-Personal portfolio and learning project.
+[MIT](LICENSE)
 
-## Importação do GitHub
+---
 
-`GET /api/v1/resumes/imports/github?username=octocat` exige sessão do Applya.
-Aceita também o formato `@octocat` (codifique `@` como `%40` na URL).
-O backend consulta até 100 repositórios próprios ordenados pela última
-atualização de código e retorna até 50 projetos, excluindo privados, forks e
-arquivados. Cada projeto inclui a linguagem principal quando disponível.
+## Português brasileiro
 
-A resposta contém `github` (URL do perfil), `projects`, `skills` e
-`truncated` (indica que há mais repositórios para consultar ou que o limite de
-projetos foi atingido). A prévia pode ser mesclada ao rascunho e salva pelo
-`PATCH /api/v1/resumes/base` com a revisão atual e o token CSRF. A interface
-pode deduplicar projetos pela URL do repositório e habilidades pelo nome.
+[🇺🇸](#applya-backend) · 🇧🇷
 
-Configure `GITHUB_TOKEN` no ambiente do backend para usar a quota autenticada
-do GitHub. Use um token com acesso mínimo a dados públicos e deixe em branco
-para usar a quota anônima. A integração só consulta dados públicos. O token
-fica no servidor e o endpoint usa o limite de 10 consultas por minuto por
-usuário do Applya.
+O Applya é uma API em Go para adaptar currículos a diferentes vagas. Cada usuário pode editar seu currículo-base, criar versões independentes, importar projetos de repositórios públicos do GitHub e exportar um rascunho ou uma versão salva em PDF A4.
 
-Erros da prévia incluem `validation_failed` (400), `github_profile_not_found`
-(404), `rate_limited` (429), `github_unavailable` (502) e
-`github_rate_limited` (503).
+### Executar localmente
+
+1. Instale o Go 1.27.4 ou superior, o PostgreSQL 16 ou superior e a [CLI do Goose](https://github.com/pressly/goose). Crie um banco de dados vazio chamado `applya` e defina seu usuário local do PostgreSQL como proprietário.
+2. Copie `.env.example` para `.env` e preencha as três variáveis abaixo. Substitua `USER` e `PASSWORD` pelas suas credenciais do PostgreSQL. Neste exemplo, o frontend roda na porta 5173.
+
+   ```dotenv
+   DATABASE_URL=postgres://USER:PASSWORD@localhost:5432/applya?sslmode=disable
+   CORS_ALLOWED_ORIGINS=http://localhost:5173
+   FRONTEND_URL=http://localhost:5173
+   ```
+
+3. Abra o PowerShell na raiz do repositório, aplique as migrations e inicie a API. O Goose e a API devem usar o mesmo banco.
+
+   ```powershell
+   $env:GOOSE_DRIVER = 'postgres'
+   $env:GOOSE_DBSTRING = ((Get-Content .env | Where-Object { $_ -match '^DATABASE_URL=' }) -split '=', 2)[1]
+   goose -dir db/migrations up
+   .\scripts\run.ps1
+   ```
+
+4. Acesse `http://localhost:8080/health` e confira se a resposta é `{"status":"ok"}`. Cadastre uma conta e abra o link de confirmação exibido no log local da API. Após o login, `GET /api/v1/workspace` retorna o currículo-base e suas versões.
+
+### Conectar o frontend
+
+Use `credentials: 'include'` nas requisições para que o navegador envie o cookie de sessão. Antes de uma operação de escrita, chame `GET /api/v1/auth/csrf` e envie o valor de `csrf_token` no cabeçalho `X-CSRF-Token`. Obtenha um novo token após o login.
+
+| Ação | Requisição |
+| --- | --- |
+| Editar o currículo-base | `PATCH /api/v1/resumes/base` |
+| Criar uma versão a partir do currículo-base | `POST /api/v1/resumes/versions` |
+| Consultar a prévia de projetos e habilidades do GitHub | `GET /api/v1/resumes/imports/github?username=octocat` |
+| Baixar o currículo em PDF | `POST /api/v1/resumes/export/pdf` |
+
+Para exportar o PDF, envie o objeto `data` do currículo diretamente no corpo da requisição, em JSON, incluindo as alterações ainda não salvas. A resposta é um arquivo `application/pdf` para download. O limite é de 512 KiB por requisição e 10 tentativas por minuto por usuário. [Contrato e exemplo de exportação](docs/openapi.yaml)
+
+### Produção
+
+Defina `APP_ENV=production`, use HTTPS em `FRONTEND_URL` e em cada origem de `CORS_ALLOWED_ORIGINS` e aplique as migrations antes de iniciar a API. Se o frontend e a API estiverem em sites diferentes, defina `COOKIE_SAMESITE=none`.
+
+Para enviar e-mails pelo Resend, configure `EMAIL_PROVIDER=resend`, `EMAIL_API_KEY` e `EMAIL_FROM`. Para usar SMTP, configure `EMAIL_PROVIDER=smtp`, `EMAIL_FROM`, `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME` e `SMTP_PASSWORD`. Para usar a cota autenticada do GitHub na importação de repositórios, configure também a variável opcional `GITHUB_TOKEN` no servidor.
+
+Execute os testes unitários com `go test ./...`.
+
+### Licença
+
+[MIT](LICENSE)
