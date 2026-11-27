@@ -8,6 +8,8 @@ import (
 	"log/slog"
 	"net/http"
 
+	"github.com/joaosantos86/applya-backend/internal/auth"
+
 	"github.com/go-chi/chi/v5"
 	chimiddleware "github.com/go-chi/chi/v5/middleware"
 
@@ -39,6 +41,7 @@ type Options struct {
 type ResumeOptions struct {
 	Handler       *handlers.ResumeHandler
 	GitHubPreview http.HandlerFunc
+	PDFLimiter    *auth.RateLimiter
 }
 
 // AuthOptions descreve o que o roteador precisa do módulo de autenticação.
@@ -115,6 +118,9 @@ func registerResumeRoutes(r chi.Router, opts Options) {
 		r.Use(opts.Auth.RequireAuth)
 		r.Use(opts.Auth.CSRF)
 
+		if opts.Resumes.PDFLimiter != nil {
+			r.Post("/export/pdf", h.ExportPDF(opts.Resumes.PDFLimiter))
+		}
 		r.Get("/base", h.GetBase)
 		r.Patch("/base", h.UpdateBase)
 		if opts.Resumes.GitHubPreview != nil {

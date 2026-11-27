@@ -97,7 +97,8 @@ func run() error {
 			CSRF:        csrfMiddleware.Handler,
 		},
 		Resumes: router.ResumeOptions{
-			Handler: resumeHandler,
+			Handler:    resumeHandler,
+			PDFLimiter: auth.NewRateLimiter(store, time.Minute, 10, time.Now, logger),
 			GitHubPreview: handlers.GitHubImportPreview(github.NewClient(cfg.GitHubToken),
 				auth.NewRateLimiter(store, time.Minute, 10, time.Now, logger), logger),
 		},

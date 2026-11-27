@@ -261,6 +261,10 @@ func decodeResumeJSON(w http.ResponseWriter, r *http.Request, dst any) error {
 	}
 
 	if err := dec.Decode(&struct{}{}); err != io.EOF {
+		var maxErr *http.MaxBytesError
+		if errors.As(err, &maxErr) {
+			return maxErr
+		}
 		return errInvalidResumeBody
 	}
 
