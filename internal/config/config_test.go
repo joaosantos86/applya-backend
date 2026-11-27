@@ -183,6 +183,11 @@ func TestLoadFromInvalid(t *testing.T) {
 			wantInMsg: []string{"não pode conter"},
 		},
 		{
+			name:      "CORS com curinga em subdomínio",
+			override:  map[string]string{"CORS_ALLOWED_ORIGINS": "https://*.example.com"},
+			wantInMsg: []string{"não pode conter"},
+		},
+		{
 			name:      "CORS com path",
 			override:  map[string]string{"CORS_ALLOWED_ORIGINS": "http://localhost:5173/api"},
 			wantInMsg: []string{"remova o path"},
@@ -191,6 +196,11 @@ func TestLoadFromInvalid(t *testing.T) {
 			name:      "CORS sem esquema",
 			override:  map[string]string{"CORS_ALLOWED_ORIGINS": "localhost:5173"},
 			wantInMsg: []string{"use http:// ou https://"},
+		},
+		{
+			name:      "HTTPS obrigatório em produção",
+			override:  map[string]string{"APP_ENV": "production", "FRONTEND_URL": "http://example.com"},
+			wantInMsg: []string{"FRONTEND_URL exige HTTPS", "CORS_ALLOWED_ORIGINS exige HTTPS"},
 		},
 		{
 			name:      "FRONTEND_URL obrigatória",

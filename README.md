@@ -87,6 +87,8 @@ environment configuration.
 | `COOKIE_SAMESITE` | No | `lax`, `strict`, or `none` |
 | `TRUST_PROXY_HEADERS` | No | Enable only behind a trusted proxy |
 
+Em produção, FRONTEND_URL e todas as origens CORS exigem HTTPS. Curingas em subdomínios são rejeitados.
+
 Origins must be explicit. `CORS_ALLOWED_ORIGINS=*` is rejected.
 
 `EMAIL_PROVIDER=log` is intended for local development. It writes the complete

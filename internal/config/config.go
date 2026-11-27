@@ -133,6 +133,18 @@ func LoadFrom(getenv func(string) string) (Config, error) {
 		errs = append(errs, err)
 	}
 
+	if appEnv == EnvProduction {
+		if frontendURL != "" && !strings.HasPrefix(strings.ToLower(frontendURL), "https://") {
+			errs = append(errs, errors.New("FRONTEND_URL exige HTTPS em produção"))
+		}
+		for _, origin := range origins {
+			if !strings.HasPrefix(strings.ToLower(origin), "https://") {
+				errs = append(errs, errors.New("CORS_ALLOWED_ORIGINS exige HTTPS em produção"))
+				break
+			}
+		}
+	}
+
 	sessionDuration, err := parseSessionDuration(getenv("SESSION_DURATION"))
 	if err != nil {
 		errs = append(errs, err)
@@ -257,7 +269,7 @@ func parseDatabaseURL(raw string) (string, error) {
 
 	parsed, err := url.Parse(value)
 	if err != nil {
-		return "", fmt.Errorf("DATABASE_URL inválida: %w", err)
+		return "", errors.New("DATABASE_URL inválida")
 	}
 	if parsed.Scheme != "postgres" && parsed.Scheme != "postgresql" {
 		return "", fmt.Errorf("DATABASE_URL deve usar o esquema postgres:// ou postgresql:// (recebido %q)", parsed.Scheme)
@@ -309,13 +321,13 @@ func parseAllowedOrigins(raw string) ([]string, error) {
 		if origin == "" {
 			continue
 		}
-		if origin == "*" {
+		if strings.Contains(origin, "*") {
 			return nil, errors.New("CORS_ALLOWED_ORIGINS não pode conter \"*\"; informe as origens permitidas explicitamente")
 		}
 		if err := validateOrigin(origin); err != nil {
 			return nil, err
 		}
-		origins = append(origins, origin)
+		origins = append(origins, strings.TrimSuffix(origin, "/"))
 	}
 
 	if len(origins) == 0 {
@@ -335,8 +347,8 @@ func validateOrigin(origin string) error {
 	if parsed.Scheme != "http" && parsed.Scheme != "https" {
 		return fmt.Errorf("CORS_ALLOWED_ORIGINS contém uma origem inválida %q: use http:// ou https://", origin)
 	}
-	if parsed.Host == "" {
-		return fmt.Errorf("CORS_ALLOWED_ORIGINS contém uma origem inválida %q: host ausente", origin)
+	if parsed.User != nil || parsed.Hostname() == "" {
+		return errors.New("CORS_ALLOWED_ORIGINS exige um host sem credenciais")
 	}
 	if parsed.Path != "" && parsed.Path != "/" {
 		return fmt.Errorf("CORS_ALLOWED_ORIGINS contém uma origem inválida %q: remova o path", origin)
@@ -362,7 +374,10 @@ func parseFrontendURL(raw string) (string, error) {
 	if parsed.Scheme != "http" && parsed.Scheme != "https" {
 		return "", fmt.Errorf("FRONTEND_URL deve usar http:// ou https:// (recebido %q)", raw)
 	}
-	if parsed.Host == "" {
+	if parsed.User != nil {
+		return "", errors.New("FRONTEND_URL não deve conter credenciais")
+	}
+	if parsed.Hostname() == "" {
 		return "", fmt.Errorf("FRONTEND_URL deve informar o host do frontend (recebido %q)", raw)
 	}
 	if parsed.RawQuery != "" || parsed.Fragment != "" {

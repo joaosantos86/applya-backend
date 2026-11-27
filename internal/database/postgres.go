@@ -6,6 +6,7 @@ package database
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"time"
@@ -35,7 +36,7 @@ const (
 func NewPool(ctx context.Context, databaseURL string, logger *slog.Logger) (*pgxpool.Pool, error) {
 	poolConfig, err := pgxpool.ParseConfig(databaseURL)
 	if err != nil {
-		return nil, fmt.Errorf("configuração do pool postgres inválida: %w", err)
+		return nil, errors.New("configuração do pool postgres inválida; confira DATABASE_URL")
 	}
 
 	poolConfig.MaxConns = maxConns
