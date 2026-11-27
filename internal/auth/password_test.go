@@ -103,6 +103,8 @@ func TestPasswordHasherRejectsMalformedHash(t *testing.T) {
 	for _, malformed := range []string{
 		"",
 		"senha-em-texto-puro",
+		encodePHC(defaultMemory+1, 1, 1, make([]byte, defaultSaltLen), make([]byte, defaultKeyLen)),
+		encodePHC(defaultMemory, 1, 1, make([]byte, defaultSaltLen), nil),
 		"$argon2id$v=19$m=8192,t=1,p=1",
 		"$argon2id$v=19$m=8192,t=1,p=1$c2FsdA==",
 	} {

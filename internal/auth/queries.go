@@ -216,6 +216,11 @@ func (s *Store) createPurposeToken(ctx context.Context, userID, purpose, tokenHa
 	}
 	defer tx.Rollback(ctx)
 
+	// Serializa emissões para o mesmo usuário, inclusive quando ainda não há token.
+	if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtextextended($1::text, 0))`, userID); err != nil {
+		return fmt.Errorf("serializar emissão de token: %w", err)
+	}
+
 	if _, err := tx.Exec(ctx,
 		`DELETE FROM auth_tokens WHERE user_id = $1 AND purpose = $2 AND consumed_at IS NULL`,
 		userUUID, purpose); err != nil {
@@ -339,16 +344,22 @@ func (s *Store) ConsumePasswordResetToken(ctx context.Context, tokenHash, newPas
 // ---------------------------------------------------------------------------
 
 // CreateSession persiste uma nova sessão para o usuário.
-func (s *Store) CreateSession(ctx context.Context, userID, tokenHash string, expiresAt time.Time) error {
+func (s *Store) CreateSession(ctx context.Context, userID, passwordHash, tokenHash string, expiresAt time.Time) error {
 	userUUID, err := uuidParam(userID)
 	if err != nil {
 		return err
 	}
 
-	if _, err := s.pool.Exec(ctx,
-		`INSERT INTO sessions (user_id, token_hash, expires_at) VALUES ($1, $2, $3)`,
-		userUUID, tokenHash, expiresAt); err != nil {
+	// Serializa a criação da sessão com a troca da senha verificada no login.
+	tag, err := s.pool.Exec(ctx,
+		`INSERT INTO sessions (user_id, token_hash, expires_at)
+		 SELECT id, $2, $3 FROM users WHERE id = $1 AND password_hash = $4 FOR SHARE`,
+		userUUID, tokenHash, expiresAt, passwordHash)
+	if err != nil {
 		return fmt.Errorf("criar sessão: %w", err)
+	}
+	if tag.RowsAffected() == 0 {
+		return ErrInvalidCredentials
 	}
 
 	return nil

@@ -72,7 +72,7 @@ func New(opts Options) http.Handler {
 
 	r.Get("/health", handlers.Health)
 
-	if opts.Auth.Handler != nil {
+	if opts.Auth.Handler != nil && opts.Auth.CSRF != nil {
 		registerAuthRoutes(r, opts.Auth)
 	}
 
@@ -86,9 +86,7 @@ func New(opts Options) http.Handler {
 // registerAuthRoutes monta as rotas do módulo de autenticação.
 func registerAuthRoutes(r chi.Router, authOpts AuthOptions) {
 	r.Route("/api/v1/auth", func(r chi.Router) {
-		if authOpts.CSRF != nil {
-			r.Use(authOpts.CSRF)
-		}
+		r.Use(authOpts.CSRF)
 
 		h := authOpts.Handler
 		r.Get("/csrf", h.CSRF)

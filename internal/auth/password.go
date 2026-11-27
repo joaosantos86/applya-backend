@@ -5,6 +5,7 @@ import (
 	"crypto/subtle"
 	"encoding/base64"
 	"fmt"
+	"strconv"
 	"strings"
 
 	"golang.org/x/crypto/argon2"
@@ -128,11 +129,15 @@ func encodePHC(memory, iterations uint32, parallelism uint8, salt, key []byte) s
 // decodePHC interpreta uma string PHC do Argon2id.
 func decodePHC(encoded string) (phcParams, []byte, []byte, error) {
 	parts := strings.Split(encoded, "$")
-	if len(parts) != 6 {
+	if len(parts) != 6 || parts[0] != "" {
 		return phcParams{}, nil, nil, fmt.Errorf("hash de senha em formato inesperado")
 	}
 	if parts[1] != "argon2id" || parts[2] != "v=19" {
 		return phcParams{}, nil, nil, fmt.Errorf("hash de senha não é argon2id")
+	}
+
+	if len(parts[4]) != base64.RawStdEncoding.EncodedLen(defaultSaltLen) || len(parts[5]) != base64.RawStdEncoding.EncodedLen(defaultKeyLen) {
+		return phcParams{}, nil, nil, fmt.Errorf("tamanho do salt ou hash inválido")
 	}
 
 	params, err := parsePHCParams(parts[3])
@@ -150,7 +155,7 @@ func decodePHC(encoded string) (phcParams, []byte, []byte, error) {
 		return phcParams{}, nil, nil, fmt.Errorf("hash de senha inválido: %w", err)
 	}
 
-	if params.memory < 8*1024 || params.iterations < 1 || params.parallelism < 1 {
+	if params.memory < 8*1024 || params.memory > defaultMemory || params.iterations < 1 || params.iterations > defaultIterations || params.parallelism < 1 || params.parallelism > defaultParallelism {
 		return phcParams{}, nil, nil, fmt.Errorf("parâmetros do hash de senha fora dos limites")
 	}
 
@@ -161,14 +166,18 @@ func decodePHC(encoded string) (phcParams, []byte, []byte, error) {
 func parsePHCParams(raw string) (phcParams, error) {
 	var params phcParams
 
-	for _, part := range strings.Split(raw, ",") {
+	parts := strings.Split(raw, ",")
+	if len(parts) != 3 {
+		return params, fmt.Errorf("quantidade de parâmetros Argon2id inválida")
+	}
+	for _, part := range parts {
 		key, value, ok := strings.Cut(part, "=")
 		if !ok {
 			return phcParams{}, fmt.Errorf("parâmetro %q do hash de senha inválido", part)
 		}
 
-		var parsed int
-		if _, err := fmt.Sscanf(value, "%d", &parsed); err != nil || parsed < 0 {
+		parsed, err := strconv.ParseUint(value, 10, 32)
+		if err != nil {
 			return phcParams{}, fmt.Errorf("parâmetro %q do hash de senha inválido", part)
 		}
 
@@ -178,6 +187,9 @@ func parsePHCParams(raw string) (phcParams, error) {
 		case "t":
 			params.iterations = uint32(parsed)
 		case "p":
+			if parsed > defaultParallelism {
+				return params, fmt.Errorf("paralelismo Argon2id fora dos limites")
+			}
 			params.parallelism = uint8(parsed)
 		}
 	}

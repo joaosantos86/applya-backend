@@ -295,7 +295,7 @@ func (s *Service) Login(ctx context.Context, emailInput, password, clientIP stri
 		return PublicUser{}, "", ErrEmailNotVerified
 	}
 
-	token, err := s.sessions.Create(ctx, user.ID)
+	token, err := s.sessions.Create(ctx, user)
 	if err != nil {
 		return PublicUser{}, "", fmt.Errorf("criar sessão: %w", err)
 	}

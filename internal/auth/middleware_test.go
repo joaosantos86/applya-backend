@@ -125,10 +125,10 @@ func TestRequireAuthInvalidSessionClearsCookie(t *testing.T) {
 	}
 }
 
-func TestRequireAuthUnexpectedErrorIsUnauthorized(t *testing.T) {
+func TestRequireAuthStoreFailurePreservesCookie(t *testing.T) {
 	t.Parallel()
 
-	// Erros inesperados do finder também viram 401 (sem detalhes ao cliente).
+	// Uma falha temporária permite nova tentativa com a mesma sessão.
 	finder := fakeFinder{findUser: func(context.Context, string) (User, error) {
 		return User{}, errors.New("banco indisponível")
 	}}
@@ -144,8 +144,11 @@ func TestRequireAuthUnexpectedErrorIsUnauthorized(t *testing.T) {
 	rec := httptest.NewRecorder()
 	handler.ServeHTTP(rec, req)
 
-	if rec.Code != http.StatusUnauthorized {
-		t.Fatalf("status = %d, esperado %d", rec.Code, http.StatusUnauthorized)
+	if rec.Code != http.StatusInternalServerError {
+		t.Fatalf("status = %d, esperado %d", rec.Code, http.StatusInternalServerError)
+	}
+	if len(rec.Result().Cookies()) != 0 {
+		t.Fatal("falha do banco alterou o cookie")
 	}
 	if strings.Contains(rec.Body.String(), "banco indisponível") {
 		t.Error("resposta não deve expor detalhes do erro interno")

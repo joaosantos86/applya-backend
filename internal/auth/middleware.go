@@ -3,6 +3,7 @@ package auth
 import (
 	"context"
 	"crypto/subtle"
+	"errors"
 	"log/slog"
 	"net/http"
 	"net/url"
@@ -24,7 +25,7 @@ type SessionFinder interface {
 //
 // Fluxo: lê o cookie de sessão, valida a sessão no banco (existência,
 // expiração e revogação) e coloca o usuário no contexto da requisição. Em
-// qualquer falha responde 401 com código authentication_required e remove o
+// caso de sessão inválida responde 401 com código authentication_required e remove o
 // cookie inválido do navegador.
 func RequireAuth(finder SessionFinder, cookieCfg CookieConfig, logger *slog.Logger) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
@@ -37,6 +38,10 @@ func RequireAuth(finder SessionFinder, cookieCfg CookieConfig, logger *slog.Logg
 
 			user, err := finder.FindUser(r.Context(), token)
 			if err != nil {
+				if !errors.Is(err, ErrSessionNotFound) {
+					response.InternalError(w, r, logger, err, middleware.GetReqID(r.Context()))
+					return
+				}
 				if logger != nil {
 					logger.WarnContext(r.Context(), "sessão inválida rejeitada",
 						slog.String("request_id", middleware.GetReqID(r.Context())),

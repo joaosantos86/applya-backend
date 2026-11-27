@@ -29,13 +29,13 @@ func NewSessionManager(store *Store, duration time.Duration, now func() time.Tim
 func (m *SessionManager) Duration() time.Duration { return m.duration }
 
 // Create gera um token de sessão, persiste seu hash e devolve o token cru.
-func (m *SessionManager) Create(ctx context.Context, userID string) (string, error) {
+func (m *SessionManager) Create(ctx context.Context, user User) (string, error) {
 	token, hash, err := NewToken()
 	if err != nil {
 		return "", err
 	}
 
-	if err := m.store.CreateSession(ctx, userID, hash, m.now().Add(m.duration)); err != nil {
+	if err := m.store.CreateSession(ctx, user.ID, user.PasswordHash, hash, m.now().Add(m.duration)); err != nil {
 		return "", fmt.Errorf("criar sessão: %w", err)
 	}
 

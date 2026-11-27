@@ -46,7 +46,6 @@ func (l *RateLimiter) Allow(ctx context.Context, key string) error {
 	if err != nil {
 		if l.logger != nil {
 			l.logger.WarnContext(ctx, "rate limiter indisponível, liberando requisição",
-				slog.String("key", key),
 				slog.Any("error", err),
 			)
 		}

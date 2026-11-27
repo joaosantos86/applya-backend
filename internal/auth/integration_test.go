@@ -13,6 +13,7 @@ package auth
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"log/slog"
@@ -346,7 +347,11 @@ func TestForgotPasswordAndResetFlow(t *testing.T) {
 	user := registerAndVerify(t, service, capture, "Ana", "ana@example.com", "SenhaAntiga#123")
 
 	// Sessão criada antes da redefinição, para testar a revogação.
-	sessionToken, err := service.sessions.Create(ctx, user.ID)
+	previous, err := service.store.FindUserByEmail(ctx, user.Email)
+	if err != nil {
+		t.Fatal(err)
+	}
+	sessionToken, err := service.sessions.Create(ctx, previous)
 	if err != nil {
 		t.Fatalf("Create() erro inesperado: %v", err)
 	}
@@ -374,6 +379,10 @@ func TestForgotPasswordAndResetFlow(t *testing.T) {
 	// Redefinição válida.
 	if err := service.ResetPassword(ctx, resetToken, "NovaSenha#456", "127.0.0.1"); err != nil {
 		t.Fatalf("ResetPassword() erro inesperado: %v", err)
+	}
+
+	if _, err := service.sessions.Create(ctx, previous); !errors.Is(err, ErrInvalidCredentials) {
+		t.Fatalf("login com credencial anterior à redefinição: %v", err)
 	}
 
 	// Token não pode ser reutilizado.

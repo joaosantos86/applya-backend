@@ -185,13 +185,12 @@ func (h *AuthHandler) Login(w http.ResponseWriter, r *http.Request) {
 func (h *AuthHandler) Logout(w http.ResponseWriter, r *http.Request) {
 	token, _ := auth.SessionTokenFromRequest(r)
 
-	auth.ClearSessionCookie(w, h.cookies)
-
 	if err := h.service.Logout(r.Context(), token); err != nil {
 		response.InternalError(w, r, h.logger, err, middleware.GetReqID(r.Context()))
 		return
 	}
 
+	auth.ClearSessionCookie(w, h.cookies)
 	w.WriteHeader(http.StatusNoContent)
 }
 
