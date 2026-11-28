@@ -3,9 +3,105 @@ info:
   title: Applya — exportação de currículo
   version: 1.0.0
 paths:
+  /api/v1/auth/me:
+    patch:
+      summary: Atualiza nome e/ou email da conta
+      security: [{session: [], csrfCookie: [], csrfHeader: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                name: {type: string, maxLength: 100}
+                email: {type: string, format: email}
+                current_password: {type: string, description: Necessaria quando o email muda}
+      responses:
+        '200': {description: Retorna user; email alterado fica nao verificado}
+        '400': {description: validation_failed ou current_password_invalid}
+        '401': {description: authentication_required}
+        '403': {description: csrf_failed}
+        '409': {description: email_already_registered}
+        '429': {description: rate_limited, headers: {Retry-After: {schema: {type: integer}}}}
+    delete:
+      summary: Exclui a conta e seus dados
+      security: [{session: [], csrfCookie: [], csrfHeader: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [password, confirmation]
+              additionalProperties: false
+              properties:
+                password: {type: string}
+                confirmation: {type: string, description: Deve ser igual ao email atual}
+      responses:
+        '204': {description: Conta excluida e cookie removido}
+        '400': {description: current_password_invalid ou confirmation_invalid}
+        '401': {description: authentication_required}
+        '403': {description: csrf_failed}
+        '429': {description: rate_limited, headers: {Retry-After: {schema: {type: integer}}}}
+  /api/v1/auth/change-password:
+    post:
+      summary: Altera a senha e revoga as outras sessoes
+      security: [{session: [], csrfCookie: [], csrfHeader: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [current_password, new_password]
+              additionalProperties: false
+              properties:
+                current_password: {type: string}
+                new_password: {type: string, minLength: 8, maxLength: 256}
+      responses:
+        '200': {description: Retorna message}
+        '400': {description: validation_failed ou current_password_invalid}
+        '401': {description: authentication_required}
+        '403': {description: csrf_failed}
+        '429': {description: rate_limited, headers: {Retry-After: {schema: {type: integer}}}}
+  /api/v1/settings:
+    get:
+      summary: Retorna preferencias e valores padrao
+      security: [{session: []}]
+      responses:
+        '200':
+          description: Preferencias do usuario
+          content:
+            application/json:
+              schema:
+                type: object
+                properties: {settings: {$ref: '#/components/schemas/Settings'}}
+        '401': {description: authentication_required}
+    patch:
+      summary: Atualiza apenas os campos enviados, sem revisao
+      security: [{session: [], csrfCookie: [], csrfHeader: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/Settings'}
+      responses:
+        '200':
+          description: Preferencias atualizadas
+          content:
+            application/json:
+              schema:
+                type: object
+                properties: {settings: {$ref: '#/components/schemas/Settings'}}
+        '400': {description: validation_error}
+        '401': {description: authentication_required}
+        '403': {description: csrf_failed}
   /api/v1/resumes/export/pdf:
     post:
-      summary: Exporta o conteúdo atual do editor em PDF A4
+      summary: Exporta o conteúdo atual do editor em PDF A4 ou Letter
+      description: Titulos e niveis de proficiencia usam o idioma salvo nas preferencias. O texto do curriculo nao e traduzido automaticamente.
       security:
         - session: []
           csrfCookie: []
@@ -19,6 +115,8 @@ paths:
               minProperties: 1
               additionalProperties: false
               properties:
+                paper_size: {type: string, enum: [A4, Letter], description: Sobrescreve a preferencia do usuario}
+                version_name: {type: string, description: Valor opcional para o placeholder versao}
                 personal:
                   type: object
                   properties:
@@ -57,7 +155,7 @@ paths:
               summary: Desenvolvedor Go
       responses:
         '200':
-          description: Download de curriculo.pdf
+          description: Download com Content-Disposition contendo filename e filename* UTF-8
           content:
             application/pdf:
               schema: {type: string, format: binary}
@@ -77,6 +175,34 @@ components:
     csrfCookie: {type: apiKey, in: cookie, name: applya_csrf}
     csrfHeader: {type: apiKey, in: header, name: X-CSRF-Token}
   schemas:
+    Settings:
+      type: object
+      additionalProperties: false
+      properties:
+        editor:
+          type: object
+          additionalProperties: false
+          properties:
+            autosave: {type: boolean, default: true}
+            warn_unsaved_changes: {type: boolean, default: true}
+            open_last_step: {type: boolean, default: false}
+            last_step: {type: string, nullable: true, maxLength: 32, pattern: '^[a-z0-9_-]+$', default: null}
+        resume_defaults:
+          type: object
+          additionalProperties: false
+          properties:
+            language: {type: string, enum: [pt-BR, en], default: pt-BR}
+            paper_size: {type: string, enum: [A4, Letter], default: A4}
+            template: {type: string, enum: [default], default: default}
+            contact:
+              type: object
+              additionalProperties: false
+              properties:
+                linkedin: {type: string, maxLength: 2048, default: ''}
+                github: {type: string, maxLength: 2048, default: ''}
+                website: {type: string, maxLength: 2048, default: ''}
+            github_username: {type: string, maxLength: 39, default: ''}
+            pdf_filename_pattern: {type: string, maxLength: 100, default: '{nome}-Curriculo'}
     Experience:
       type: object
       additionalProperties: false

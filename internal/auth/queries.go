@@ -198,6 +198,29 @@ func (s *Store) CreateEmailVerificationToken(ctx context.Context, userID, tokenH
 	return s.createPurposeToken(ctx, userID, PurposeEmailVerification, tokenHash, tokenExpiresAt)
 }
 
+// createTokenForEmail vincula a emissão de token ao endereço ainda atual.
+func (s *Store) createTokenForEmail(ctx context.Context, userID, email, purpose, tokenHash string, expires time.Time) error {
+	tx, err := s.pool.Begin(ctx)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback(ctx)
+	var current string
+	if err = tx.QueryRow(ctx, `SELECT email FROM users WHERE id=$1::text::uuid FOR UPDATE`, userID).Scan(&current); err != nil {
+		return err
+	}
+	if current != email {
+		return ErrEmailChanged
+	}
+	if _, err = tx.Exec(ctx, `DELETE FROM auth_tokens WHERE user_id=$1::text::uuid AND purpose=$2 AND consumed_at IS NULL`, userID, purpose); err != nil {
+		return err
+	}
+	if _, err = tx.Exec(ctx, `INSERT INTO auth_tokens(user_id,purpose,token_hash,expires_at) VALUES($1::text::uuid,$2,$3,$4)`, userID, purpose, tokenHash, expires); err != nil {
+		return err
+	}
+	return tx.Commit(ctx)
+}
+
 // CreatePasswordResetToken remove os tokens de recuperação pendentes do
 // usuário e insere um novo, em transação (mesma semântica de unicidade).
 func (s *Store) CreatePasswordResetToken(ctx context.Context, userID, tokenHash string, tokenExpiresAt time.Time) error {
@@ -254,6 +277,13 @@ func (s *Store) ConsumeEmailVerificationToken(ctx context.Context, tokenHash str
 	if err != nil {
 		return err
 	}
+	if _, err := tx.Exec(ctx, `SELECT id FROM users WHERE id=$1::text::uuid FOR UPDATE`, t.UserID); err != nil {
+		return err
+	}
+	t, err = s.findToken(ctx, tx, tokenHash, PurposeEmailVerification)
+	if err != nil {
+		return err
+	}
 	if t.Consumed() {
 		return ErrTokenUsed
 	}
@@ -295,6 +325,13 @@ func (s *Store) ConsumePasswordResetToken(ctx context.Context, tokenHash, newPas
 	defer tx.Rollback(ctx)
 
 	t, err := s.findToken(ctx, tx, tokenHash, PurposePasswordReset)
+	if err != nil {
+		return User{}, err
+	}
+	if _, err := tx.Exec(ctx, `SELECT id FROM users WHERE id=$1::text::uuid FOR UPDATE`, t.UserID); err != nil {
+		return User{}, err
+	}
+	t, err = s.findToken(ctx, tx, tokenHash, PurposePasswordReset)
 	if err != nil {
 		return User{}, err
 	}

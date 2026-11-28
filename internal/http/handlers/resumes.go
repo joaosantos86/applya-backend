@@ -34,14 +34,18 @@ type ResumeService interface {
 // decodifica o JSON, delega ao serviço e escreve a resposta. As regras de
 // negócio e o SQL vivem em internal/resume.
 type ResumeHandler struct {
-	service ResumeService
-	logger  *slog.Logger
+	service  ResumeService
+	logger   *slog.Logger
+	settings SettingsStore
 }
 
 // NewResumeHandler cria o handler de currículos.
 func NewResumeHandler(service ResumeService, logger *slog.Logger) *ResumeHandler {
 	return &ResumeHandler{service: service, logger: logger}
 }
+
+// SetSettingsStore configura a leitura das preferências na exportação.
+func (h *ResumeHandler) SetSettingsStore(store SettingsStore) { h.settings = store }
 
 // ---------------------------------------------------------------------------
 // Corpos de requisição e resposta

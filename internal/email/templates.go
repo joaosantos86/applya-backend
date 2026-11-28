@@ -64,6 +64,15 @@ func (m *Mailer) SendPasswordChanged(ctx context.Context, to, name string) error
 	})
 }
 
+// SendEmailChanged avisa o endereco anterior sem incluir o novo endereco.
+func (m *Mailer) SendEmailChanged(ctx context.Context, to string) error {
+	return m.send(ctx, Message{From: m.from, To: to,
+		Subject:  "O e-mail da sua conta Applya foi alterado",
+		TextBody: "O e-mail da sua conta Applya foi alterado. Se voce nao reconhece esta alteracao, sua conta pode estar comprometida.",
+		HTMLBody: "<p>O e-mail da sua conta Applya foi alterado. Se voce nao reconhece esta alteracao, sua conta pode estar comprometida.</p>",
+	})
+}
+
 // send delega a entrega ao Sender configurado.
 func (m *Mailer) send(ctx context.Context, msg Message) error {
 	if m.sender == nil {

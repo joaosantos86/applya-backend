@@ -275,9 +275,14 @@ func (s *Store) CreateVersion(ctx context.Context, userID, name string) (Resume,
 
 	version, err := scanResume(s.pool.QueryRow(ctx,
 		`INSERT INTO resumes (user_id, base_resume_id, base_kind, kind, name, data)
-		 SELECT user_id, id, 'base', 'version', $2, data
-		 FROM resumes
-		 WHERE user_id = $1 AND kind = 'base'
+		 SELECT b.user_id, b.id, 'base', 'version', $2,
+           jsonb_set(b.data, '{personal}', COALESCE(b.data->'personal','{}'::jsonb) || jsonb_build_object(
+             'linkedin', COALESCE(NULLIF(b.data#>>'{personal,linkedin}',''), p.data#>>'{resume_defaults,contact,linkedin}', ''),
+             'github', COALESCE(NULLIF(b.data#>>'{personal,github}',''), p.data#>>'{resume_defaults,contact,github}', ''),
+             'website', COALESCE(NULLIF(b.data#>>'{personal,website}',''), p.data#>>'{resume_defaults,contact,website}', '')
+           ), true)
+         FROM resumes b LEFT JOIN user_settings p ON p.user_id=b.user_id
+         WHERE b.user_id = $1 AND b.kind = 'base'
 		 RETURNING `+resumeColumns,
 		userUUID, name))
 	if errors.Is(err, pgx.ErrNoRows) {

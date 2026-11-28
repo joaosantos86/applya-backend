@@ -2,7 +2,7 @@
 
 🇺🇸
 
-Applya is a Go API for tailoring a resume to different jobs. Each user edits a base resume, creates independent versions, imports projects from public GitHub repositories, and exports a draft or saved version as an A4 PDF.
+Applya is a Go API for tailoring a resume to different jobs. Each user edits a base resume, creates independent versions, imports projects from public GitHub repositories, and exports a draft or saved version as an A4 or Letter PDF.
 
 ## Run locally
 
@@ -37,7 +37,7 @@ Send requests with `credentials: 'include'` so the browser sends the session coo
 | Preview GitHub projects and skills | `GET /api/v1/resumes/imports/github?username=octocat` |
 | Download a PDF | `POST /api/v1/resumes/export/pdf` |
 
-For PDF export, send the resume’s `data` object directly as JSON, including any unsaved edits. The response is an `application/pdf` download. The endpoint accepts up to 512 KiB and allows 10 attempts per minute per user. [PDF contract and example](docs/openapi.yaml)
+For PDF export, send the resume’s `data` object directly as JSON, including any unsaved edits. Optionally include `paper_size` (`A4` or `Letter`); it defaults to the saved preference (initially `A4`). The response is an `application/pdf` download. The endpoint accepts up to 512 KiB and allows 10 attempts per minute per user. [PDF contract and example](docs/openapi.yaml)
 
 ## Disclaimer
 
@@ -53,7 +53,7 @@ Applya is a personal, educational project. It is not a commercial product and is
 
 🇧🇷
 
-O Applya é uma API em Go para adaptar currículos a diferentes vagas. Cada usuário pode editar seu currículo-base, criar versões independentes, importar projetos de repositórios públicos do GitHub e exportar um rascunho ou uma versão salva em PDF A4.
+O Applya é uma API em Go para adaptar currículos a diferentes vagas. Cada usuário pode editar seu currículo-base, criar versões independentes, importar projetos de repositórios públicos do GitHub e exportar um rascunho ou uma versão salva em PDF A4 ou Letter.
 
 ### Executar localmente
 
@@ -97,3 +97,8 @@ O Applya é um projeto pessoal e educacional. Não é um produto comercial e nã
 ### Licença
 
 [MIT](LICENSE)
+
+
+### Configuracoes da conta e preferencias
+
+As rotas autenticadas `PATCH /api/v1/auth/me`, `POST /api/v1/auth/change-password`, `DELETE /api/v1/auth/me`, `GET /api/v1/settings` e `PATCH /api/v1/settings` estao descritas em [Configuracoes](docs/api-settings.md) e [OpenAPI](docs/openapi.yaml). A migration `20261128000000_create_user_settings.sql` deve ser executada manualmente antes de iniciar esta versao.

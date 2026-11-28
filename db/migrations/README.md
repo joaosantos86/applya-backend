@@ -46,7 +46,7 @@ No PowerShell, use `$env:DATABASE_URL` em vez de `$DATABASE_URL`.
 
 ## Estado atual
 
-Migrations aplicadas:
+Migrations disponíveis:
 
 - `20261106000000_create_auth_tables.sql` — tabelas do módulo de autenticação:
   `users`, `sessions`, `auth_tokens` e `rate_limits`.
@@ -55,3 +55,5 @@ Migrations aplicadas:
   constraints de integridade.
 
 As próximas migrations serão adicionadas junto com os próximos módulos.
+
+- `20261128000000_create_user_settings.sql` — preferências de usuário, com exclusão em cascata.

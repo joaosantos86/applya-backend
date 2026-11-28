@@ -32,6 +32,9 @@ func TestPDFExport(t *testing.T) {
 		{"sucesso", `{"personal":{"full_name":"João"},"summary":"Engenharia 🚀"}`, true, true, 1, 200},
 		{"sem sessão", "{}", false, true, 1, 401},
 		{"sem CSRF", "{}", true, false, 1, 403},
+		{"formato Letter", `{"summary":"Resumo","paper_size":"Letter"}`, true, true, 1, 200},
+		{"formato inv?lido", `{"summary":"Resumo","paper_size":"Legal"}`, true, true, 1, 400},
+		{"formato nulo", `{"summary":"Resumo","paper_size":null}`, true, true, 1, 400},
 		{"documento vazio", "{}", true, true, 1, 400},
 		{"URL inválida", `{"personal":{"website":"file:///tmp/x"}}`, true, true, 1, 400},
 		{"campo desconhecido", `{"user_id":"outro"}`, true, true, 1, 400},
@@ -60,10 +63,16 @@ func TestPDFExport(t *testing.T) {
 			if rec.Code != tc.want {
 				t.Fatalf("status %d, esperado %d", rec.Code, tc.want)
 			}
+			if tc.name == "sucesso" && !bytes.Contains(rec.Body.Bytes(), []byte("/MediaBox [0 0 595.28 841.89]")) {
+				t.Fatal("PDF nao usa papel A4")
+			}
+			if tc.name == "formato Letter" && !bytes.Contains(rec.Body.Bytes(), []byte("/MediaBox [0 0 612.00 792.00]")) {
+				t.Fatal("PDF n?o usa papel Letter")
+			}
 			if tc.want == 429 && rec.Header().Get("Retry-After") == "" {
 				t.Fatal("falta Retry-After")
 			}
-			if tc.want == 200 && (rec.Header().Get("Content-Type") != "application/pdf" || rec.Header().Get("Content-Disposition") != `attachment; filename="curriculo.pdf"` || !bytes.HasPrefix(rec.Body.Bytes(), []byte("%PDF-")) || !bytes.HasSuffix(bytes.TrimSpace(rec.Body.Bytes()), []byte("%%EOF"))) {
+			if tc.want == 200 && (rec.Header().Get("Content-Type") != "application/pdf" || !strings.Contains(rec.Header().Get("Content-Disposition"), "filename*=UTF-8''") || !bytes.HasPrefix(rec.Body.Bytes(), []byte("%PDF-")) || !bytes.HasSuffix(bytes.TrimSpace(rec.Body.Bytes()), []byte("%%EOF"))) {
 				t.Fatal("download de PDF inválido")
 			}
 		})

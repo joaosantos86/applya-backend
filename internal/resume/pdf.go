@@ -13,6 +13,23 @@ import (
 
 // ExportPDF gera um A4 com o documento recebido, inclusive alterações ainda não salvas.
 func ExportPDF(input DataPatch) ([]byte, error) {
+	return ExportPDFWithPaperSize(input, "A4")
+}
+
+// ExportPDFWithPaperSize gera o documento no formato de papel solicitado.
+func ExportPDFWithPaperSize(input DataPatch, paperSize string) ([]byte, error) {
+	return ExportPDFWithOptions(input, paperSize, "pt-BR")
+}
+
+// ExportPDFWithOptions usa o idioma para os textos fixos do documento.
+func ExportPDFWithOptions(input DataPatch, paperSize, language string) ([]byte, error) {
+	labels, ok := pdfLabelsForLanguage(language)
+	if !ok {
+		return nil, NewValidationError("idioma de exportacao invalido")
+	}
+	if paperSize != "A4" && paperSize != "Letter" {
+		return nil, NewValidationError("tamanho de papel inválido")
+	}
 	if err := input.validate(); err != nil {
 		return nil, err
 	}
@@ -26,12 +43,12 @@ func ExportPDF(input DataPatch) ([]byte, error) {
 	if err != nil {
 		return nil, fmt.Errorf("ler fonte do currículo: %w", err)
 	}
-	pdf := fpdf.New("P", "mm", "A4", "")
+	pdf := fpdf.New("P", "mm", paperSize, "")
 	pdf.SetMargins(18, 17, 18)
 	pdf.SetAutoPageBreak(true, 16)
 	pdf.AddUTF8FontFromBytes("Go", "", goregular.TTF)
 	pdf.AddUTF8FontFromBytes("Go", "B", gobold.TTF)
-	pdf.SetTitle("Currículo", true)
+	pdf.SetTitle(labels.title, true)
 	pdf.AddPage()
 
 	var fontBuffer sfnt.Buffer
@@ -55,7 +72,8 @@ func ExportPDF(input DataPatch) ([]byte, error) {
 		}
 	}
 	section := func(title string) {
-		if pdf.GetY() > 263 {
+		_, pageHeight := pdf.GetPageSize()
+		if pdf.GetY() > pageHeight-34 {
 			pdf.AddPage()
 		}
 		pdf.Ln(3)
@@ -69,33 +87,33 @@ func ExportPDF(input DataPatch) ([]byte, error) {
 		text(link, "", 10)
 	}
 	if data.Summary != "" {
-		section("Resumo profissional")
+		section(labels.summary)
 		text(data.Summary, "", 11)
 	}
 	if len(data.Experiences) > 0 {
-		section("Experiência profissional")
+		section(labels.experience)
 	}
 	for _, item := range data.Experiences {
 		pdf.Ln(2)
 		text(joinPDF(" — ", item.Role, item.Company), "B", 11)
 		end := item.EndDate
 		if item.Current {
-			end = "atual"
+			end = labels.present
 		}
-		text(joinPDF(" · ", joinPDF(" a ", item.StartDate, end), item.Location), "", 10)
+		text(joinPDF(" · ", joinPDF(labels.dateSeparator, item.StartDate, end), item.Location), "", 10)
 		text(item.Description, "", 11)
 	}
 	if len(data.Education) > 0 {
-		section("Formação")
+		section(labels.education)
 	}
 	for _, item := range data.Education {
 		pdf.Ln(2)
 		text(joinPDF(" — ", item.Course, item.Institution), "B", 11)
-		text(joinPDF(" · ", item.Degree, joinPDF(" a ", item.StartDate, item.EndDate)), "", 10)
+		text(joinPDF(" · ", item.Degree, joinPDF(labels.dateSeparator, item.StartDate, item.EndDate)), "", 10)
 		text(item.Description, "", 11)
 	}
 	if len(data.Skills) > 0 {
-		section("Habilidades")
+		section(labels.skills)
 		var names []string
 		for _, skill := range data.Skills {
 			names = append(names, skill.Name)
@@ -103,7 +121,7 @@ func ExportPDF(input DataPatch) ([]byte, error) {
 		text(strings.Join(names, " · "), "", 11)
 	}
 	if len(data.Projects) > 0 {
-		section("Projetos")
+		section(labels.projects)
 	}
 	for _, item := range data.Projects {
 		pdf.Ln(2)
@@ -114,13 +132,10 @@ func ExportPDF(input DataPatch) ([]byte, error) {
 		text(item.Repository, "", 10)
 	}
 	if len(data.Languages) > 0 {
-		section("Idiomas")
-		levels := map[string]string{
-			ProficiencyBeginner: "Básico", ProficiencyIntermediate: "Intermediário",
-			ProficiencyAdvanced: "Avançado", ProficiencyFluent: "Fluente", ProficiencyNative: "Nativo",
-		}
+		section(labels.languages)
+
 		for _, item := range data.Languages {
-			text(joinPDF(" — ", item.Language, levels[item.Proficiency]), "", 11)
+			text(joinPDF(" — ", item.Language, labels.levels[item.Proficiency]), "", 11)
 		}
 	}
 
@@ -139,4 +154,21 @@ func joinPDF(separator string, values ...string) string {
 		}
 	}
 	return strings.Join(parts, separator)
+}
+
+// pdfLabels contem somente textos gerados pelo servidor; dados do usuario nao sao traduzidos.
+type pdfLabels struct {
+	title, summary, experience, education, skills, projects, languages, present, dateSeparator string
+	levels                                                                                     map[string]string
+}
+
+func pdfLabelsForLanguage(language string) (pdfLabels, bool) {
+	switch language {
+	case "pt-BR":
+		return pdfLabels{title: "Currículo", summary: "Resumo profissional", experience: "Experiência profissional", education: "Formação", skills: "Habilidades", projects: "Projetos", languages: "Idiomas", present: "atual", dateSeparator: " a ", levels: map[string]string{ProficiencyBeginner: "Básico", ProficiencyIntermediate: "Intermediário", ProficiencyAdvanced: "Avançado", ProficiencyFluent: "Fluente", ProficiencyNative: "Nativo"}}, true
+	case "en":
+		return pdfLabels{title: "Resume", summary: "Professional Summary", experience: "Work Experience", education: "Education", skills: "Skills", projects: "Projects", languages: "Languages", present: "Present", dateSeparator: " to ", levels: map[string]string{ProficiencyBeginner: "Beginner", ProficiencyIntermediate: "Intermediate", ProficiencyAdvanced: "Advanced", ProficiencyFluent: "Fluent", ProficiencyNative: "Native"}}, true
+	default:
+		return pdfLabels{}, false
+	}
 }
