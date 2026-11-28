@@ -34,7 +34,8 @@ type Options struct {
 	// Resumes reúne o handler de currículos. As rotas só são registradas
 	// quando o handler e os middlewares de autenticação/CSRF estão presentes:
 	// nenhuma rota de currículo existe sem proteção de sessão.
-	Resumes ResumeOptions
+	Resumes  ResumeOptions
+	Settings *handlers.SettingsHandler
 }
 
 // ResumeOptions descreve o que o roteador precisa do módulo de currículos.
@@ -83,6 +84,14 @@ func New(opts Options) http.Handler {
 		registerResumeRoutes(r, opts)
 	}
 
+	if opts.Settings != nil && opts.Auth.RequireAuth != nil && opts.Auth.CSRF != nil {
+		r.Group(func(r chi.Router) {
+			r.Use(opts.Auth.RequireAuth)
+			r.Use(opts.Auth.CSRF)
+			r.Get("/api/v1/settings", opts.Settings.Get)
+			r.Patch("/api/v1/settings", opts.Settings.Patch)
+		})
+	}
 	return r
 }
 

@@ -75,6 +75,7 @@ func createSchema(ctx context.Context, pool *pgxpool.Pool) error {
 			created_at        TIMESTAMPTZ NOT NULL DEFAULT now(),
 			updated_at        TIMESTAMPTZ NOT NULL DEFAULT now()
 		)`,
+		`CREATE TABLE IF NOT EXISTS user_settings (user_id UUID PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE, data JSONB NOT NULL DEFAULT '{}'::jsonb)`,
 		`CREATE TABLE IF NOT EXISTS resumes (
 			id             UUID PRIMARY KEY DEFAULT gen_random_uuid(),
 			user_id        UUID NOT NULL REFERENCES users (id) ON DELETE CASCADE,

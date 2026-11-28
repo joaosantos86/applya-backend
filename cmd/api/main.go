@@ -24,6 +24,7 @@ import (
 	"github.com/joaosantos86/applya-backend/internal/http/router"
 	"github.com/joaosantos86/applya-backend/internal/http/server"
 	"github.com/joaosantos86/applya-backend/internal/resume"
+	"github.com/joaosantos86/applya-backend/internal/settings"
 )
 
 func main() {
@@ -84,11 +85,14 @@ func run() error {
 	authHandler := handlers.NewAuthHandler(service, cookieCfg, cfg.SessionDuration, logger)
 	csrfMiddleware := auth.NewCSRFMiddleware(cfg.CORSAllowedOrigins, cookieCfg)
 
+	settingsStore := settings.NewStore(pool)
 	resumeService := resume.NewService(resume.NewStore(pool))
 	resumeHandler := handlers.NewResumeHandler(resumeService, logger)
+	resumeHandler.SetSettingsStore(settingsStore)
 
 	handler := router.New(router.Options{
 		Logger:            logger,
+		Settings:          handlers.NewSettingsHandler(settingsStore, logger),
 		AllowedOrigins:    cfg.CORSAllowedOrigins,
 		TrustProxyHeaders: cfg.TrustProxyHeaders,
 		Auth: router.AuthOptions{
