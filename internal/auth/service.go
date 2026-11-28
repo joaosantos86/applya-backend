@@ -236,7 +236,10 @@ func (s *Service) ResendVerification(ctx context.Context, emailInput string) err
 		return err
 	}
 
-	if err := s.store.CreateEmailVerificationToken(ctx, user.ID, tokenHash, s.now().Add(VerificationTokenTTL)); err != nil {
+	if err := s.store.createTokenForEmail(ctx, user.ID, user.Email, PurposeEmailVerification, tokenHash, s.now().Add(VerificationTokenTTL)); err != nil {
+		if err == ErrEmailChanged {
+			return nil
+		}
 		return fmt.Errorf("criar token de confirmação: %w", err)
 	}
 
@@ -358,7 +361,10 @@ func (s *Service) ForgotPassword(ctx context.Context, emailInput, clientIP strin
 		return err
 	}
 
-	if err := s.store.CreatePasswordResetToken(ctx, user.ID, tokenHash, s.now().Add(ResetTokenTTL)); err != nil {
+	if err := s.store.createTokenForEmail(ctx, user.ID, user.Email, PurposePasswordReset, tokenHash, s.now().Add(ResetTokenTTL)); err != nil {
+		if err == ErrEmailChanged {
+			return nil
+		}
 		return fmt.Errorf("criar token de recuperação: %w", err)
 	}
 
@@ -384,7 +390,10 @@ func (s *Service) resendVerificationEmail(ctx context.Context, user User) error 
 		return err
 	}
 
-	if err := s.store.CreateEmailVerificationToken(ctx, user.ID, tokenHash, s.now().Add(VerificationTokenTTL)); err != nil {
+	if err := s.store.createTokenForEmail(ctx, user.ID, user.Email, PurposeEmailVerification, tokenHash, s.now().Add(VerificationTokenTTL)); err != nil {
+		if err == ErrEmailChanged {
+			return nil
+		}
 		return fmt.Errorf("criar token de confirmação: %w", err)
 	}
 

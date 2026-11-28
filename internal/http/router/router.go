@@ -105,6 +105,9 @@ func registerAuthRoutes(r chi.Router, authOpts AuthOptions) {
 			r.Group(func(r chi.Router) {
 				r.Use(authOpts.RequireAuth)
 				r.Get("/me", h.Me)
+				r.Patch("/me", h.UpdateMe)
+				r.Delete("/me", h.DeleteMe)
+				r.Post("/change-password", h.ChangePassword)
 			})
 		}
 	})
